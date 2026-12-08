@@ -20,7 +20,7 @@ FROM nginxinc/nginx-unprivileged:stable-alpine
 ARG VERSION
 
 LABEL org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.title="container-project-web"
+      org.opencontainers.image.title="aws-3-web"
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/templates/default.conf.template

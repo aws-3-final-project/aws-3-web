@@ -30,30 +30,34 @@ ProxyPassReverse "/api/" "http://INTERNAL-ALB-DNS:8080/api/"
 
 ## Docker 이미지로 실행 (GHCR)
 
-Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `/api/*`는 nginx가 WAS로 전달합니다. `linux/amd64`(EC2)와 `linux/arm64`(Apple Silicon)가 모두 들어 있습니다.
+Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `/api/*`는 nginx가 WAS로 전달합니다. 이미지는 조직의 GitHub Container Registry(Public)에 저장되며, EKS 노드에 맞춰 `linux/amd64`만 빌드합니다. Apple Silicon Mac에서는 `--platform linux/amd64`로 에뮬레이션 실행됩니다.
 
 | 항목 | 값 |
 | --- | --- |
-| 이미지 | `ghcr.io/kdt-6-aws-3/middle-project-web:0.0.1` |
-| 패키지 페이지 | <https://github.com/orgs/kdt-6-aws-3/packages/container/package/middle-project-web> |
-| 컨테이너 포트 | 80 (헬스 체크 `/index.html`) |
+| 이미지 | `ghcr.io/aws-3-final-project/aws-3-web:<태그>` |
+| 패키지 페이지 | <https://github.com/orgs/aws-3-final-project/packages/container/package/aws-3-web> |
+| 태그 | 커밋 short SHA 7자리 (예: `a1b2c3d`). 현재 배포 중인 태그는 `aws-3-deploy`의 `values-eks.yaml`의 `image.tag` |
+| 컨테이너 포트 | 8080 (non-root nginx, 헬스 체크 `/healthz`) |
 | 환경 변수 | `WAS_HOST`(기본값 `was`), `WAS_PORT`(기본값 `8080`) — 기동할 때 nginx 설정에 들어갑니다 |
+
+아래 예시는 셸 변수로 레지스트리와 이미지를 지정해 둡니다.
+
+```bash
+export WEB_IMAGE=ghcr.io/aws-3-final-project/aws-3-web:<태그>
+export WAS_IMAGE=ghcr.io/aws-3-final-project/aws-3-was:<태그>
+```
 
 ### 1. 레지스트리 로그인
 
-패키지가 private이라 먼저 로그인합니다. 비밀번호 자리에는 `read:packages` 권한이 있는 Personal access token(classic)을 넣습니다.
-
-```bash
-docker login ghcr.io -u <GitHub 사용자명>
-```
+패키지가 Public이라 로그인 없이 받을 수 있습니다.
 
 ### 2. 받기와 실행
 
 ```bash
-docker pull ghcr.io/kdt-6-aws-3/middle-project-web:0.0.1
-docker run -d --name petclinic-web -p 8090:80 \
+docker pull --platform linux/amd64 $WEB_IMAGE
+docker run -d --name petclinic-web --platform linux/amd64 -p 8090:8080 \
   -e WAS_HOST=<WAS 주소 또는 내부 ALB DNS> -e WAS_PORT=8080 \
-  ghcr.io/kdt-6-aws-3/middle-project-web:0.0.1
+  $WEB_IMAGE
 ```
 
 화면: `http://localhost:8090/`
@@ -62,8 +66,8 @@ docker run -d --name petclinic-web -p 8090:80 \
 
   ```bash
   docker network create petclinic
-  docker run -d --name was --network petclinic -e SPRING_PROFILES_ACTIVE=default ghcr.io/kdt-6-aws-3/middle-project-was:0.0.1
-  docker run -d --name web --network petclinic -p 8090:80 -e WAS_HOST=was ghcr.io/kdt-6-aws-3/middle-project-web:0.0.1
+  docker run -d --name was --network petclinic --platform linux/amd64 -e SPRING_PROFILES_ACTIVE=default $WAS_IMAGE
+  docker run -d --name web --network petclinic --platform linux/amd64 -p 8090:8080 -e WAS_HOST=was $WEB_IMAGE
   ```
 
 - WAS를 컨테이너 밖(호스트)에서 실행 중이면 `-e WAS_HOST=host.docker.internal`을 씁니다(Docker Desktop 기준).
@@ -73,20 +77,22 @@ docker run -d --name petclinic-web -p 8090:80 \
 
 ```bash
 docker ps --filter name=petclinic-web   # STATUS에 (healthy)가 보이면 정상
+curl -i http://localhost:8090/healthz
 curl -i http://localhost:8090/api/owners
 ```
 
 응답 헤더의 `X-Trace-Id`로 같은 요청의 WAS 로그를 찾을 수 있습니다. 화면에서 난 오류는 `/api/client-errors`로 WAS에 보고되어 WAS 로그에 남습니다.
 
-### 새 버전 올리기
+### 새 버전 올리기 (CI/CD)
 
-`write:packages` 권한으로 로그인한 뒤, 레포 루트에서 버전을 올려 푸시합니다. 버전은 시맨틱 버전(`MAJOR.MINOR.PATCH`)을 따르고 이미 올린 태그는 덮어쓰지 않습니다.
+이미지는 GitHub Actions(`.github/workflows/ci.yaml`)가 올립니다. 직접 push하지 않습니다.
 
-```bash
-docker buildx build --platform linux/amd64,linux/arm64 \
-  --label org.opencontainers.image.source=https://github.com/kdt-6-aws-3/middle-project-web \
-  -t ghcr.io/kdt-6-aws-3/middle-project-web:<버전> --push .
-```
+1. `dev`/`main` 대상 PR: lint → 이미지 빌드 → Trivy 검사(CRITICAL 취약점이 있으면 실패)만 하고 push하지 않습니다.
+2. `main`에 push(머지): 같은 검사를 통과하면 `GITHUB_TOKEN`(`packages: write`)으로 GHCR에 `<커밋 short SHA>` 태그로 push합니다.
+3. CI가 `aws-3-deploy`의 `values-eks.yaml`의 `image.repository`·`image.tag`를 새 값으로 커밋합니다.
+4. ArgoCD가 배포 저장소 변경을 감지해 EKS에 rolling update합니다.
+
+같은 커밋 SHA 태그는 다시 만들어지지 않으므로 태그를 덮어쓰지 않습니다. `.md` 파일만 바뀐 커밋은 CI가 실행되지 않습니다.
 
 ## WEB 가용 영역과 인스턴스 ID 표시
 
