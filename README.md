@@ -47,11 +47,9 @@ export WEB_IMAGE=ghcr.io/aws-3-final-project/aws-3-web:<태그>
 export WAS_IMAGE=ghcr.io/aws-3-final-project/aws-3-was:<태그>
 ```
 
-### 1. 레지스트리 로그인
+### 받기와 실행
 
 패키지가 Public이라 로그인 없이 받을 수 있습니다.
-
-### 2. 받기와 실행
 
 ```bash
 docker pull --platform linux/amd64 $WEB_IMAGE
@@ -73,7 +71,7 @@ docker run -d --name petclinic-web --platform linux/amd64 -p 8090:8080 \
 - WAS를 컨테이너 밖(호스트)에서 실행 중이면 `-e WAS_HOST=host.docker.internal`을 씁니다(Docker Desktop 기준).
 - `/api/`에는 IP당 초당 30건(순간 50건)의 요청 제한이 걸려 있습니다.
 
-### 3. 확인
+### 확인
 
 ```bash
 docker ps --filter name=petclinic-web   # STATUS에 (healthy)가 보이면 정상

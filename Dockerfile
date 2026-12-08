@@ -16,11 +16,17 @@ RUN npm run build
 
 # Stage 2: 서빙
 # non-root(UID 101) + 8080 포트로 동작하는 공식 nginx 이미지
-FROM nginxinc/nginx-unprivileged:stable-alpine
+# stable-alpine(1.30.6)은 CRITICAL CVE 수정판(1.30.7)이 아직 없어 mainline 1.31.7 로 고정
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine
 ARG VERSION
 
 LABEL org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.title="aws-3-web"
+
+# apk upgrade: 베이스 이미지 갱신 전에도 Alpine 패키지(nginx, brotli 등) 보안 패치 반영 (Trivy CRITICAL 차단 방지)
+# 패키지 설치에만 root 를 쓰고 아래에서 USER 101 로 돌아간다
+USER root
+RUN apk upgrade --no-cache
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/templates/default.conf.template
