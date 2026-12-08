@@ -1,0 +1,36 @@
+# Dependencies / build output (rebuilt inside the image)
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+
+# Environment variables / secrets
+.env
+.env.*
+*.local
+
+# VCS / CI
+.git/
+.gitignore
+.github/
+
+# Docker files themselves
+Dockerfile
+.dockerignore
+
+# Docs / scripts not needed in the image
+README.md
+scripts/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS files
+.vscode/
+.idea/
+*.swp
+*.sw?
+.DS_Store
+Thumbs.db
