@@ -28,14 +28,13 @@ ProxyPassReverse "/api/" "http://INTERNAL-ALB-DNS:8080/api/"
 
 기존 `/petclinic/` 전체를 WAS로 보내는 ProxyPass 규칙은 현재 React 화면과 맞지 않으므로 제거해야 합니다. 내부 ALB는 WAS의 `/actuator/health`를 대상 그룹 헬스 체크 경로로 사용할 수 있습니다.
 
-## Docker 이미지로 실행 (GHCR)
+## Docker 이미지로 실행 (ECR)
 
-Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `/api/*`는 nginx가 WAS로 전달합니다. 이미지는 조직의 GitHub Container Registry(Public)에 저장되며, EKS 노드에 맞춰 `linux/amd64`만 빌드합니다. Apple Silicon Mac에서는 `--platform linux/amd64`로 에뮬레이션 실행됩니다.
+Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `/api/*`는 nginx가 WAS로 전달합니다. 이미지는 Amazon ECR에 저장되며, EKS 노드에 맞춰 `linux/amd64`만 빌드합니다. Apple Silicon Mac에서는 `--platform linux/amd64`로 에뮬레이션 실행됩니다.
 
 | 항목 | 값 |
 | --- | --- |
-| 이미지 | `ghcr.io/aws-3-final-project/aws-3-web:<태그>` |
-| 패키지 페이지 | <https://github.com/orgs/aws-3-final-project/packages/container/package/aws-3-web> |
+| 이미지 | `852138520988.dkr.ecr.ap-northeast-2.amazonaws.com/aws-3-web:<태그>` |
 | 태그 | 커밋 short SHA 7자리 (예: `a1b2c3d`). 현재 배포 중인 태그는 `aws-3-deploy`의 `values-eks.yaml`의 `image.tag` |
 | 컨테이너 포트 | 8080 (non-root nginx, 헬스 체크 `/healthz`) |
 | 환경 변수 | `WAS_HOST`(기본값 `was`), `WAS_PORT`(기본값 `8080`) — 기동할 때 nginx 설정에 들어갑니다 |
@@ -43,13 +42,20 @@ Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `
 아래 예시는 셸 변수로 레지스트리와 이미지를 지정해 둡니다.
 
 ```bash
-export WEB_IMAGE=ghcr.io/aws-3-final-project/aws-3-web:<태그>
-export WAS_IMAGE=ghcr.io/aws-3-final-project/aws-3-was:<태그>
+export WEB_IMAGE=852138520988.dkr.ecr.ap-northeast-2.amazonaws.com/aws-3-web:<태그>
+export WAS_IMAGE=852138520988.dkr.ecr.ap-northeast-2.amazonaws.com/aws-3-was:<태그>
 ```
 
 ### 받기와 실행
 
-패키지가 Public이라 로그인 없이 받을 수 있습니다.
+이미지는 팀 AWS 계정의 ECR(비공개)에 있습니다. 팀 계정에서 ECR을 읽을 수 있는 권한이 필요하고, 로그인은 12시간 동안 유지됩니다.
+
+```bash
+aws login
+aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin 852138520988.dkr.ecr.ap-northeast-2.amazonaws.com
+```
+
+권한이 없으면 이 저장소에서 직접 빌드합니다: `docker build -t petclinic-web .`
 
 ```bash
 docker pull --platform linux/amd64 $WEB_IMAGE
@@ -86,7 +92,7 @@ curl -i http://localhost:8090/api/owners
 이미지는 GitHub Actions(`.github/workflows/ci.yaml`)가 올립니다. 직접 push하지 않습니다.
 
 1. `dev`/`main` 대상 PR: lint → 이미지 빌드 → Trivy 검사(CRITICAL 취약점이 있으면 실패)만 하고 push하지 않습니다.
-2. `main`에 push(머지): 같은 검사를 통과하면 `GITHUB_TOKEN`(`packages: write`)으로 GHCR에 `<커밋 short SHA>` 태그로 push합니다.
+2. `main`에 push(머지): 같은 검사를 통과하면 GitHub OIDC로 받은 push Role로 ECR에 `<커밋 short SHA>` 태그로 push합니다. 같은 태그가 이미 있으면 push를 건너뜁니다.
 3. CI가 `aws-3-deploy`의 `values-eks.yaml`의 `image.repository`·`image.tag`를 새 값으로 커밋합니다.
 4. ArgoCD가 배포 저장소 변경을 감지해 EKS에 rolling update합니다.
 
