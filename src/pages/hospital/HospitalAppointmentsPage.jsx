@@ -27,10 +27,7 @@ export function HospitalAppointmentsPage() {
   const { data, error, loading } = useAsync(load, [reload])
 
   const all = data?.appointments || []
-  const vetName = (id) => {
-    const vet = data?.vets.find((item) => item.id === id)
-    return vet ? vet.name + ' 수의사' : '수의사 #' + id
-  }
+  const vetName = (appointment) => appointment.vetName + ' 수의사'
   const byVet = all.filter((item) => !vetFilter || String(item.vetId) === vetFilter)
   const count = (status) => byVet.filter((item) => status === 'ALL' || item.status === status).length
   let rows = byVet.filter((item) => tab === 'ALL' || item.status === tab)
@@ -102,7 +99,7 @@ export function HospitalAppointmentsPage() {
                         {past && isOpen(item.status) && <span className="tag tag-warn">지난 일정</span>}
                       </td>
                       <td><PetCell pet={item.pet} /></td>
-                      <td>{vetName(item.vetId)}</td>
+                      <td>{vetName(item)}</td>
                       <td><StatusBadge status={item.status} /></td>
                       <td className="right nowrap actions">
                         {item.status === 'REQUESTED' && (
@@ -126,7 +123,7 @@ export function HospitalAppointmentsPage() {
       </StatusView>
 
       {editing && (
-        <RescheduleDialog appointment={editing} all={all} vetName={vetName(editing.vetId)}
+        <RescheduleDialog appointment={editing} all={all} vetName={vetName(editing)}
           onClose={() => setEditing(null)}
           onDone={(when) => {
             setEditing(null)

@@ -263,3 +263,6 @@ td.actions > * + * { margin-left: 6px; }
 .master-add { margin-top: 12px; }
 .master .field-error { display: block; margin: 0 0 6px; }
 td .tag { margin-left: 6px; }
+.search-row { display: flex; gap: 8px; margin-top: 16px; }
+.search-row .searchbar { width: 640px; }
+.search-row select { width: 180px; flex: none; }

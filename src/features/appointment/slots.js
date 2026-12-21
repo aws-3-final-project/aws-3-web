@@ -1,7 +1,7 @@
 import { toDateKey } from '@/shared/utils/datetime'
 
-// TODO(WAS): 수의사별 예약 가능 시간 API가 생기면 이 고정 시간표를 대체한다.
-// 지금은 09:00~17:30 30분 단위로 보여 주고, 이미 찬 시간은 신청 시 WAS가 409로 거절한다.
+// 보호자 예약은 GET /customer/appointments/available-slots 결과를 쓴다.
+// 이 고정 시간표(09:00~17:30, 30분)는 병원 관리자의 시간 변경 대화상자에서만 쓴다.
 export const OPEN_HOUR = 9
 export const CLOSE_HOUR = 18
 export const BOOKING_DAYS = 14

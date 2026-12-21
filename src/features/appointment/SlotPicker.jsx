@@ -2,9 +2,11 @@ import { useMemo } from 'react'
 import { weekdayOf } from '@/shared/utils/datetime'
 import { bookingDates, isPastSlot, slotTimes } from './slots'
 
-// 14일 날짜 줄 + 30분 단위 시간표. taken: 이미 찬 'YYYY-MM-DDTHH:mm' 집합(아는 경우만)
-export function SlotPicker({ dateKey, time, onDate, onTime, taken }) {
+// 14일 날짜 줄 + 30분 단위 시간표.
+// times: WAS가 준 예약 가능 시각('HH:mm' 배열). 없으면 고정 시간표를 쓰고 taken('YYYY-MM-DDTHH:mm' 집합)을 막는다.
+export function SlotPicker({ dateKey, time, onDate, onTime, taken, times, placeholder }) {
   const dates = useMemo(() => bookingDates(), [])
+  const list = times ?? slotTimes()
   return (
     <>
       <div className="dates">
@@ -16,8 +18,11 @@ export function SlotPicker({ dateKey, time, onDate, onTime, taken }) {
           </button>
         ))}
       </div>
+      {placeholder ? <p className="muted">{placeholder}</p> : times && !times.length ? (
+        <p className="muted">이 날짜에는 예약 가능한 시간이 없습니다.</p>
+      ) : (
       <div className="slots">
-        {slotTimes().map((slot) => {
+        {list.map((slot) => {
           const full = taken?.has(dateKey + 'T' + slot)
           return (
             <button key={slot} type="button" disabled={full || isPastSlot(dateKey, slot)}
@@ -29,6 +34,7 @@ export function SlotPicker({ dateKey, time, onDate, onTime, taken }) {
           )
         })}
       </div>
+      )}
     </>
   )
 }

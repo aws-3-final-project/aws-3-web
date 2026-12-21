@@ -14,6 +14,12 @@ export function PublicLayout() {
     navigate('/')
   }
 
+  const onLogoutAll = async () => {
+    if (!window.confirm('이 계정으로 로그인한 모든 브라우저에서 로그아웃할까요?')) return
+    await logout({ all: true })
+    navigate('/')
+  }
+
   const webAz = meta('web-availability-zone')
   const webInstanceId = meta('web-instance-id')
 
@@ -36,6 +42,7 @@ export function PublicLayout() {
                   {USER_ROLE[user?.role] || '내 메뉴'}
                 </Link>
                 <button className="btn btn-ghost btn-sm" onClick={onLogout}>로그아웃</button>
+                <button className="btn btn-ghost btn-sm" onClick={onLogoutAll}>모든 기기 로그아웃</button>
               </>
             ) : (
               <>

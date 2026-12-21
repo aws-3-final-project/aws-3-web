@@ -26,7 +26,7 @@ export const useSessionStore = create((set) => ({
   setUser: (data) => set({ user: toUser(data), status: data ? 'authenticated' : 'anonymous' }),
   clear: () => set({ user: null, status: 'anonymous' }),
 
-  // 앱 시작 시 한 번 세션을 확인한다. me API가 없거나 401이면 비로그인으로 본다.
+  // 앱 시작 시 GET /auth/me로 세션을 확인한다. 401(없음·만료·버전 불일치)이면 비로그인으로 본다.
   restore: async () => {
     try {
       const data = await authApi.me()
@@ -36,8 +36,9 @@ export const useSessionStore = create((set) => ({
     }
   },
 
-  logout: async () => {
-    try { await authApi.logout() } catch { /* 이미 만료된 세션 */ }
+  // all=true면 POST /auth/logout-all: 이 계정으로 로그인한 모든 브라우저 세션을 끝낸다.
+  logout: async ({ all = false } = {}) => {
+    try { await (all ? authApi.logoutAll() : authApi.logout()) } catch { /* 이미 만료된 세션 */ }
     set({ user: null, status: 'anonymous' })
   },
 }))

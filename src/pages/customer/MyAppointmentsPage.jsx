@@ -5,14 +5,12 @@ import { Notice, StatusView, useAsync } from '@/shared'
 import { formatDateTime, parseLocal } from '@/shared/utils/datetime'
 import { StatusBadge } from '@/features/appointment/StatusBadge'
 import { isOpen } from '@/features/appointment/status'
-import { useDirectory } from '@/features/hospital/useDirectory'
 
 export function MyAppointmentsPage() {
   const [params] = useSearchParams()
   const [reload, setReload] = useState(0)
   const [message, setMessage] = useState(null)
   const { data, error, loading } = useAsync(() => customerApi.listAppointments(), [reload])
-  const directory = useDirectory((data || []).map((item) => item.hospitalId))
 
   const now = new Date()
   const upcoming = (data || []).filter((item) => isOpen(item.status) && parseLocal(item.scheduledAt) >= now)
@@ -33,8 +31,8 @@ export function MyAppointmentsPage() {
     <tr key={item.id}>
       <td className="nowrap">{formatDateTime(item.scheduledAt)}</td>
       <td>{item.pet?.name}</td>
-      <td>{directory.hospitalName(item.hospitalId)}</td>
-      <td>{directory.vetName(item.vetId)}</td>
+      <td>{item.hospitalName}</td>
+      <td>{item.vetName} 수의사</td>
       <td><StatusBadge status={item.status} /></td>
       <td className="right">
         {isOpen(item.status) && (

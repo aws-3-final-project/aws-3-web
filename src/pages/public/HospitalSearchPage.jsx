@@ -7,19 +7,33 @@ import { SearchBar } from '@/features/hospital/SearchBar'
 export function HospitalSearchPage() {
   const [params, setParams] = useSearchParams()
   const name = params.get('name') || ''
-  const { data, error, loading } = useAsync(() => publicApi.searchHospitals(name), [name])
+  const specialtyId = params.get('specialtyId') || ''
+  const specialties = useAsync(() => publicApi.listSpecialties(), [])
+  const { data, error, loading } = useAsync(() => publicApi.searchHospitals(name, specialtyId), [name, specialtyId])
+  const specialty = specialties.data?.find((item) => String(item.id) === specialtyId)
+
+  const setQuery = (patch) => {
+    const next = { name, specialtyId, ...patch }
+    setParams(Object.fromEntries(Object.entries(next).filter(([, value]) => value)))
+  }
 
   return (
     <div className="container page">
       <h1>병원 찾기</h1>
-      <SearchBar
-        key={name}
-        defaultValue={name}
-        placeholder="병원 이름으로 검색"
-        onSearch={(next) => setParams(next ? { name: next } : {})}
-      />
+      <div className="search-row">
+        <SearchBar
+          key={name}
+          defaultValue={name}
+          placeholder="병원 이름으로 검색"
+          onSearch={(next) => setQuery({ name: next })}
+        />
+        <select aria-label="진료과" value={specialtyId} onChange={(event) => setQuery({ specialtyId: event.target.value })}>
+          <option value="">전체 진료과</option>
+          {specialties.data?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </div>
       <p className="result-count">
-        {name ? <>‘{name}’ 검색 결과 </> : '전체 병원 '}
+        {name || specialty ? <>{[name && '‘' + name + '’', specialty?.name].filter(Boolean).join(' · ')} 검색 결과 </> : '전체 병원 '}
         {data && <b>{data.length}곳</b>}
       </p>
       <StatusView loading={loading} error={error} empty={!data?.length} emptyText="조건에 맞는 병원이 없습니다.">

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { adminApi } from '@/api/admin'
-import { Notice, StatusView } from '@/shared'
+import { Notice, StatusView, useAsync } from '@/shared'
 import { useSessionStore } from '@/stores/sessionStore'
-import { useDirectory } from '@/features/hospital/useDirectory'
+import { publicApi } from '@/api/public'
 import { USER_STATUS, Badge, USER_ROLE } from '@/features/admin/labels'
 
 const PAGE = 100 // WAS가 한 번에 주는 건수
@@ -16,7 +16,9 @@ export function AdminUsersPage() {
   const [message, setMessage] = useState(null)
   const [role, setRole] = useState('')
   const [query, setQuery] = useState('')
-  const directory = useDirectory(users.map((a) => a.hospitalId))
+  // AccountView에는 hospitalId만 있어 병원 이름은 공개 병원 목록으로 채운다.
+  const hospitals = useAsync(() => publicApi.searchHospitals(''), [])
+  const hospitalName = (id) => hospitals.data?.find((h) => h.id === id)?.name || '병원 #' + id
 
   const loadPage = useCallback(async (after) => {
     setLoading(true)
@@ -79,7 +81,7 @@ export function AdminUsersPage() {
                       <td className="muted">{a.id}</td>
                       <td><strong>{a.loginId}</strong>{self && <span className="tag">나</span>}</td>
                       <td>{USER_ROLE[a.role] || a.role}</td>
-                      <td>{a.hospitalId ? directory.hospitalName(a.hospitalId) : <span className="muted">-</span>}</td>
+                      <td>{a.hospitalId ? hospitalName(a.hospitalId) : <span className="muted">-</span>}</td>
                       <td><Badge meta={USER_STATUS[a.status] || { label: a.status, tone: 'cancel' }} /></td>
                       <td className="right nowrap actions">
                         {!self && a.status === 'ACTIVE' && (

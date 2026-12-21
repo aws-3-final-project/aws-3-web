@@ -1,21 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ApiError } from '@/api/client'
 import { hospitalApi } from '@/api/hospital'
-import { publicApi } from '@/api/public'
 import { Button, Field, Notice, StatusView, useAsync, useForm } from '@/shared'
-import { useSessionStore } from '@/stores/sessionStore'
-
-// TODO(WAS): 내 병원 조회 API가 없어 공개 병원 목록에서 찾아 채운다.
-async function loadHospital(hospitalId) {
-  const hospitals = await publicApi.searchHospitals('')
-  const found = hospitals.find((item) => String(item.id) === String(hospitalId))
-  if (!found) throw new ApiError(404, null, '병원 정보를 찾을 수 없습니다.')
-  return found
-}
 
 export function HospitalProfilePage() {
-  const hospitalId = useSessionStore((state) => state.user?.hospitalId)
-  const hospital = useAsync(() => loadHospital(hospitalId), [hospitalId])
+  const hospital = useAsync(() => hospitalApi.getProfile(), [])
   const [saved, setSaved] = useState(false)
   const { bind, setValues, submit, submitting, formError, setFieldErrors } = useForm({ name: '', address: '', phone: '' })
 

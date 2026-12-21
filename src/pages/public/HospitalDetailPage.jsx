@@ -1,23 +1,14 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { ApiError } from '@/api/client'
 import { publicApi } from '@/api/public'
 import { useSessionStore } from '@/stores/sessionStore'
 import { Notice, StatusView, useAsync } from '@/shared'
 import { SearchBar } from '@/features/hospital/SearchBar'
 
-// TODO(WAS): GET /api/public/hospitals/{id}가 생기면 목록 검색 대신 단건 조회로 바꾼다.
-async function findHospital(hospitalId) {
-  const list = await publicApi.searchHospitals('')
-  const found = list.find((item) => String(item.id) === String(hospitalId))
-  if (!found) throw new ApiError(404, null, '병원을 찾을 수 없습니다.')
-  return found
-}
-
 export function HospitalDetailPage() {
   const { hospitalId } = useParams()
   const [vetName, setVetName] = useState('')
-  const hospital = useAsync(() => findHospital(hospitalId), [hospitalId])
+  const hospital = useAsync(() => publicApi.getHospital(hospitalId), [hospitalId])
   const vets = useAsync(() => publicApi.listHospitalVets(hospitalId, vetName), [hospitalId, vetName])
 
   return (

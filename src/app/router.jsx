@@ -14,6 +14,7 @@ import { BookingPage } from '@/pages/customer/BookingPage'
 import { MyPetsPage } from '@/pages/customer/MyPetsPage'
 import { PetFormPage } from '@/pages/customer/PetFormPage'
 import { PetMedicalRecordsPage } from '@/pages/customer/PetMedicalRecordsPage'
+import { MyProfilePage } from '@/pages/customer/MyProfilePage'
 import { VetLayout } from '@/routes/layouts/VetLayout'
 import { VetSchedulePage } from '@/pages/vet/VetSchedulePage'
 import { VetPendingPage } from '@/pages/vet/VetPendingPage'
@@ -54,6 +55,7 @@ export const router = createBrowserRouter([
             { path: 'pets/new', element: <PetFormPage /> },
             { path: 'pets/:petId/edit', element: <PetFormPage /> },
             { path: 'pets/:petId/medical-records', element: <PetMedicalRecordsPage /> },
+            { path: 'profile', element: <MyProfilePage /> },
           ],
         }],
       },

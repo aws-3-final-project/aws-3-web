@@ -2,27 +2,20 @@ import { Link, useParams } from 'react-router'
 import { customerApi } from '@/api/customer'
 import { StatusView, useAsync } from '@/shared'
 import { ageOf, formatDateTime } from '@/shared/utils/datetime'
-import { useDirectory } from '@/features/hospital/useDirectory'
 import { petIcon } from '@/features/pet/petIcon'
 
-// RecordView에는 appointmentId·vetId만 있어 예약 목록으로 병원·일정을 잇는다.
+// RecordView {appointmentId, hospitalId, hospitalName, vetId, vetName, diagnosis, prescription, recordedAt}
 async function loadMedicalRecords(petId) {
-  const [pets, medicalRecords, appointments] = await Promise.all([
+  const [pets, medicalRecords] = await Promise.all([
     customerApi.listPets(),
     customerApi.listMedicalRecords(petId),
-    customerApi.listAppointments(),
   ])
-  const byId = Object.fromEntries(appointments.map((item) => [String(item.id), item]))
-  return {
-    pet: pets.find((item) => String(item.id) === String(petId)) || null,
-    medicalRecords: medicalRecords.map((medicalRecord) => ({ ...medicalRecord, appointment: byId[String(medicalRecord.appointmentId)] || null })),
-  }
+  return { pet: pets.find((item) => String(item.id) === String(petId)) || null, medicalRecords }
 }
 
 export function PetMedicalRecordsPage() {
   const { petId } = useParams()
   const { data, error, loading } = useAsync(() => loadMedicalRecords(petId), [petId])
-  const directory = useDirectory((data?.medicalRecords || []).map((medicalRecord) => medicalRecord.appointment?.hospitalId))
   const pet = data?.pet
 
   return (
@@ -49,8 +42,7 @@ export function PetMedicalRecordsPage() {
                 <div className="record-head">
                   <time>{formatDateTime(medicalRecord.recordedAt)}</time>
                   <span className="muted">
-                    {medicalRecord.appointment ? directory.hospitalName(medicalRecord.appointment.hospitalId) + ' · ' : ''}
-                    {directory.vetName(medicalRecord.vetId)}
+                    {medicalRecord.hospitalName} · {medicalRecord.vetName} 수의사
                   </span>
                 </div>
                 <dl className="record-body">

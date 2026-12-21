@@ -1,5 +1,6 @@
 // 모든 WAS 호출이 지나가는 단일 진입점.
-// 인증은 WAS가 내려주는 HttpOnly 세션 쿠키로만 한다. JS는 토큰을 저장하거나 붙이지 않는다.
+// 인증은 WAS가 내려주는 HttpOnly 세션 쿠키(VITAPET_SESSION, Spring Session Redis)로 한다.
+// 변경 요청(POST·PUT·PATCH·DELETE)에는 GET /api/auth/csrf로 받은 토큰을 헤더로 붙인다.
 
 let lastTraceId = null
 export const getLastTraceId = () => lastTraceId
@@ -25,6 +26,32 @@ export class ApiError extends Error {
   }
 }
 
+// ── CSRF 토큰 ──
+// 세션에 묶여 있으므로 로그인·로그아웃으로 세션이 바뀌면 resetCsrf()로 버리고 다시 받는다.
+let csrf = null
+let csrfPending = null
+
+export function resetCsrf() {
+  csrf = null
+  csrfPending = null
+}
+
+async function getCsrf() {
+  if (csrf) return csrf
+  csrfPending ??= fetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' })
+    .then(async (response) => {
+      if (!response.ok) throw new ApiError(response.status, null, messageOf(response.status, null))
+      const { headerName, token } = await response.json()
+      csrf = { headerName, token }
+      return csrf
+    })
+    .finally(() => { csrfPending = null })
+  return csrfPending
+}
+
+const isUnsafe = (method) => !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
+const isCsrfFailure = (status, problem) => status === 403 && /csrf/i.test(problem?.title || '')
+
 const STATUS_MESSAGES = {
   400: '입력값을 확인해 주세요.',
   401: '로그인이 필요합니다.',
@@ -32,7 +59,9 @@ const STATUS_MESSAGES = {
   404: '요청한 정보를 찾을 수 없습니다.',
   409: '이미 처리되었거나 다른 데이터와 충돌합니다.',
   429: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+  503: '서비스가 잠시 불안정합니다. 잠시 후 다시 시도해 주세요.',
 }
+const CSRF_MESSAGE = '보안 확인이 만료되었습니다. 다시 시도해 주세요.'
 
 function messageOf(status, problem) {
   const detail = problem?.detail
@@ -45,17 +74,21 @@ export async function request(path, { method = 'GET', body, query, silent401 = f
   const search = query ? toSearch(query) : ''
   let response
   try {
+    const token = isUnsafe(method) ? await getCsrf() : null
     response = await fetch('/api' + path + search, {
       method,
       credentials: 'same-origin',
+      cache: 'no-store',
       headers: {
         Accept: 'application/json, application/problem+json',
         'Accept-Language': 'ko',
+        ...(token ? { [token.headerName]: token.token } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
   } catch (networkErr) {
+    if (networkErr instanceof ApiError) throw networkErr
     throw new ApiError(0, null, '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.', { cause: networkErr })
   }
 
@@ -71,8 +104,16 @@ export async function request(path, { method = 'GET', body, query, silent401 = f
   }
 
   if (!response.ok) {
+    // CSRF 실패는 권한 문제가 아니다. 토큰만 버리고, 변경 요청은 자동 재전송하지 않는다(WAS 지침).
+    if (isCsrfFailure(response.status, data)) {
+      resetCsrf()
+      throw new ApiError(response.status, data, CSRF_MESSAGE)
+    }
     const error = new ApiError(response.status, data, messageOf(response.status, data))
-    if (response.status === 401 && !silent401) handlers.onUnauthorized?.()
+    if (response.status === 401) {
+      resetCsrf()
+      if (!silent401) handlers.onUnauthorized?.()
+    }
     if (response.status === 403) handlers.onForbidden?.()
     throw error
   }
@@ -99,10 +140,10 @@ export function reportClientError(level, message, url, stack) {
   if (now - lastClientErrorAt < CLIENT_ERROR_RATE_LIMIT_MS) return
   lastClientErrorAt = now
 
-  fetch('/api/client-errors', {
+  getCsrf().then((token) => fetch('/api/client-errors', {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', [token.headerName]: token.token },
     body: JSON.stringify({
       level: String(level || 'error').slice(0, 20),
       message: String(message || '').slice(0, 2000),
@@ -110,5 +151,5 @@ export function reportClientError(level, message, url, stack) {
       stack: String(stack || '').slice(0, 4000),
       timestamp: new Date().toISOString(),
     }),
-  }).catch(() => { /* 오류 보고 자체 실패는 무시 */ })
+  })).catch(() => { /* 오류 보고 자체 실패는 무시 */ })
 }

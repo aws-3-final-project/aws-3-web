@@ -23,6 +23,14 @@ export function BookingPage() {
   const hospitals = useAsync(() => publicApi.searchHospitals(''), [])
   const pets = useAsync(() => customerApi.listPets(), [])
   const vets = useAsync(() => (hospitalId ? publicApi.listHospitalVets(hospitalId) : Promise.resolve([])), [hospitalId])
+  const [slotReload, setSlotReload] = useState(0)
+  const chosen = Boolean(hospitalId && vetId && petId)
+  // WAS가 수의사·반려동물 예약과 겹치지 않는 미래 30분 시각만 준다: ["2030-05-10T09:00:00", ...]
+  const slots = useAsync(
+    () => (chosen ? customerApi.availableSlots({ hospitalId, vetId, petId, date: dateKey }) : Promise.resolve(null)),
+    [chosen, hospitalId, vetId, petId, dateKey, slotReload],
+  )
+  const times = slots.data?.map((value) => value.slice(11, 16))
 
   const select = (patch) => {
     const next = new URLSearchParams(params)
@@ -31,13 +39,14 @@ export function BookingPage() {
       else next.delete(key)
     }
     setParams(next, { replace: true })
+    setTime('')
     setError(null)
   }
 
   const hospital = hospitals.data?.find((item) => String(item.id) === hospitalId)
   const vet = vets.data?.find((item) => String(item.id) === vetId)
   const pet = pets.data?.find((item) => String(item.id) === petId)
-  const ready = hospital && vet && pet && time && !isPastSlot(dateKey, time)
+  const ready = hospital && vet && pet && time && times?.includes(time) && !isPastSlot(dateKey, time)
 
   const onSubmit = async () => {
     if (!ready) return
@@ -53,7 +62,9 @@ export function BookingPage() {
       navigate('/my/appointments?booked=' + (result?.id ?? ''), { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        setError('선택한 시간은 이미 예약이 있습니다. 다른 시간을 골라 주세요.')
+        setError('선택한 시간에 먼저 들어온 예약이 있습니다. 다른 시간을 골라 주세요.')
+        setTime('')
+        setSlotReload((n) => n + 1)
       } else {
         setError(err.fieldErrors?.scheduledAt || err.message)
       }
@@ -111,10 +122,11 @@ export function BookingPage() {
 
             <section className="card step">
               <h2><span className="step-no">3</span>날짜 · 시간</h2>
-              <SlotPicker dateKey={dateKey} time={time}
+              <SlotPicker dateKey={dateKey} time={time} times={times || []}
+                placeholder={!chosen ? '반려동물과 수의사를 먼저 선택하세요.' : slots.loading ? '예약 가능한 시간을 불러오는 중…' : slots.error ? slots.error.message : null}
                 onDate={(key) => { setDateKey(key); setTime(''); setError(null) }}
                 onTime={(slot) => { setTime(slot); setError(null) }} />
-              <p className="muted small">진료 시간 09:00~18:00, 30분 단위. 이미 찬 시간은 신청할 때 안내됩니다.</p>
+              <p className="muted small">30분 단위. 수의사나 반려동물에게 이미 예약이 있는 시간은 보이지 않습니다.</p>
             </section>
           </div>
 

@@ -2,6 +2,10 @@ import { pathId, request } from './client'
 
 // 병원 관리자 API (/api/hospital/**) — HOSPITAL_MANAGER 세션 필요. 병원은 세션에서 정해진다.
 export const hospitalApi = {
+  // → HospitalView {id, name, address, phone}  세션의 소속 병원
+  getProfile() {
+    return request('/hospital/profile')
+  },
   // body {name, address, phone} → 204
   updateProfile(input) {
     return request('/hospital/profile', { method: 'PUT', body: input })

@@ -1,4 +1,4 @@
-# PetClinic React WEB
+# VitaPet React WEB
 
 Apache가 React 화면을 제공하고, 브라우저의 `/api/*` 요청만 내부 ALB를 통해 WAS(Spring Boot)로 전달합니다. API 요청 형식은 팀의 최신 API 명세를 따릅니다.
 
@@ -55,11 +55,11 @@ aws login
 aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin 852138520988.dkr.ecr.ap-northeast-2.amazonaws.com
 ```
 
-권한이 없으면 이 저장소에서 직접 빌드합니다: `docker build -t petclinic-web .`
+권한이 없으면 이 저장소에서 직접 빌드합니다: `docker build -t vitapet-web .`
 
 ```bash
 docker pull --platform linux/amd64 $WEB_IMAGE
-docker run -d --name petclinic-web --platform linux/amd64 -p 8090:8080 \
+docker run -d --name vitapet-web --platform linux/amd64 -p 8090:8080 \
   -e WAS_HOST=<WAS 주소 또는 내부 ALB DNS> -e WAS_PORT=8080 \
   $WEB_IMAGE
 ```
@@ -69,9 +69,9 @@ docker run -d --name petclinic-web --platform linux/amd64 -p 8090:8080 \
 - 같은 PC에서 WAS를 Docker로 띄웠다면 두 컨테이너를 같은 네트워크에 두고 `WAS_HOST`에 WAS 컨테이너 이름을 넣습니다.
 
   ```bash
-  docker network create petclinic
-  docker run -d --name was --network petclinic --platform linux/amd64 -e SPRING_PROFILES_ACTIVE=default $WAS_IMAGE
-  docker run -d --name web --network petclinic --platform linux/amd64 -p 8090:8080 -e WAS_HOST=was $WEB_IMAGE
+  docker network create vitapet
+  docker run -d --name was --network vitapet --platform linux/amd64 -e SPRING_PROFILES_ACTIVE=default $WAS_IMAGE
+  docker run -d --name web --network vitapet --platform linux/amd64 -p 8090:8080 -e WAS_HOST=was $WEB_IMAGE
   ```
 
 - WAS를 컨테이너 밖(호스트)에서 실행 중이면 `-e WAS_HOST=host.docker.internal`을 씁니다(Docker Desktop 기준).
@@ -80,7 +80,7 @@ docker run -d --name petclinic-web --platform linux/amd64 -p 8090:8080 \
 ### 확인
 
 ```bash
-docker ps --filter name=petclinic-web   # STATUS에 (healthy)가 보이면 정상
+docker ps --filter name=vitapet-web   # STATUS에 (healthy)가 보이면 정상
 curl -i http://localhost:8090/healthz
 curl -i http://localhost:8090/api/owners
 ```
