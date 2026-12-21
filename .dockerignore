@@ -21,6 +21,7 @@ Dockerfile
 
 # Docs / scripts not needed in the image
 README.md
+docs/
 scripts/
 
 # Logs

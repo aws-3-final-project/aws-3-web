@@ -1,0 +1,23 @@
+:root {
+  --brand: #14a38b;
+  --brand-d: #0e7f6c;
+  --brand-l: #e6f6f2;
+  --ink: #1f2a30;
+  --sub: #6b7780;
+  --line: #e3e8ec;
+  --bg: #f5f7f9;
+  --bad: #d64545;
+  font-family: Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+/* 데스크톱 웹 전용: 좁은 창에서는 가로 스크롤 */
+body { margin: 0; min-width: 1080px; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .6; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3 { letter-spacing: -.02em; }
