@@ -16,6 +16,8 @@ configureClient({
     if (pathname !== '/login') router.navigate('/login?redirect=' + encodeURIComponent(pathname + search))
   },
   onForbidden: () => router.navigate('/403'),
+  // 오류 보고(/api/client-errors)는 로그인 확인이 끝난 사용자만
+  isAuthenticated: () => useSessionStore.getState().status === 'authenticated',
 })
 
 useSessionStore.getState().restore()
