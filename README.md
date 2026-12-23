@@ -30,7 +30,7 @@ ProxyPassReverse "/api/" "http://INTERNAL-ALB-DNS:8080/api/"
 
 ## Docker 이미지로 실행 (ECR)
 
-Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `/api/*`는 nginx가 WAS로 전달합니다. 이미지는 Amazon ECR에 저장되며, EKS 노드에 맞춰 `linux/amd64`만 빌드합니다. Apple Silicon Mac에서는 `--platform linux/amd64`로 에뮬레이션 실행됩니다.
+Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `/api/*`는 nginx가 WAS로 전달합니다. 이미지는 Amazon ECR에 저장되고 같은 이미지가 Azure ACR에도 복사되며, EKS 노드에 맞춰 `linux/amd64`만 빌드합니다. Apple Silicon Mac에서는 `--platform linux/amd64`로 에뮬레이션 실행됩니다.
 
 | 항목 | 값 |
 | --- | --- |
@@ -95,6 +95,8 @@ curl -i http://localhost:8090/api/owners
 2. `main`에 push(머지): 같은 검사를 통과하면 GitHub OIDC로 받은 push Role로 ECR에 `<커밋 short SHA>` 태그로 push합니다. 같은 태그가 이미 있으면 push를 건너뜁니다.
 3. CI가 `aws-3-deploy`의 `values-eks.yaml`의 `image.repository`·`image.tag`를 새 값으로 커밋합니다.
 4. ArgoCD가 배포 저장소 변경을 감지해 EKS에 rolling update합니다.
+
+ECR push가 끝나면 CI가 같은 이미지를 Azure ACR(`kdt6aws3finalprodacr.azurecr.io/aws-3-web:<태그>`)에도 복사합니다. 다시 빌드하지 않고 복사하므로 digest가 ECR과 같습니다. ACR에 같은 태그가 이미 있으면 digest가 같을 때만 건너뛰고, 다르면 덮어쓰지 않고 실패합니다. EKS 배포는 이 복사를 기다리지 않으므로 ACR 복사가 실패해도 진행됩니다.
 
 같은 커밋 SHA 태그는 다시 만들어지지 않으므로 태그를 덮어쓰지 않습니다. `.md` 파일만 바뀐 커밋은 CI가 실행되지 않습니다.
 
