@@ -30,7 +30,7 @@ ProxyPassReverse "/api/" "http://INTERNAL-ALB-DNS:8080/api/"
 
 ## Docker 이미지로 실행 (ECR)
 
-Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `/api/*`는 nginx가 WAS로 전달합니다. 이미지는 Amazon ECR에 저장되고 같은 이미지가 Azure ACR에도 복사되며, EKS 노드에 맞춰 `linux/amd64`만 빌드합니다. Apple Silicon Mac에서는 `--platform linux/amd64`로 에뮬레이션 실행됩니다.
+Apache 대신 nginx로 React 빌드 결과를 제공하는 이미지입니다. `/api/*`는 nginx가 WAS로 전달합니다. CI가 GHCR에 올린 이미지를 Amazon ECR(EKS용)과 Azure ACR(AKS용)에 복사하며, EKS 노드에 맞춰 `linux/amd64`만 빌드합니다. Apple Silicon Mac에서는 `--platform linux/amd64`로 에뮬레이션 실행됩니다.
 
 | 항목 | 값 |
 | --- | --- |
@@ -85,18 +85,18 @@ curl -i http://localhost:8090/healthz
 curl -i http://localhost:8090/api/owners
 ```
 
-응답 헤더의 `X-Trace-Id`로 같은 요청의 WAS 로그를 찾을 수 있습니다. 화면에서 난 오류는 `/api/client-errors`로 WAS에 보고되어 WAS 로그에 남습니다.
+응답 헤더의 `X-Trace-Id`로 같은 요청의 WAS 로그를 찾을 수 있습니다. 로그인한 사용자의 화면에서 난 오류는 `/api/client-errors`로 WAS에 보고되어 WAS 로그에 남습니다. 비로그인 상태에서는 Redis 세션이 생기지 않도록 보고하지 않습니다.
 
 ### 새 버전 올리기 (CI/CD)
 
 이미지는 GitHub Actions(`.github/workflows/ci.yaml`)가 올립니다. 직접 push하지 않습니다.
 
 1. `dev`/`main` 대상 PR: lint → 이미지 빌드 → Trivy 검사(CRITICAL 취약점이 있으면 실패)만 하고 push하지 않습니다.
-2. `main`에 push(머지): 같은 검사를 통과하면 GitHub OIDC로 받은 push Role로 ECR에 `<커밋 short SHA>` 태그로 push합니다. 같은 태그가 이미 있으면 push를 건너뜁니다.
-3. CI가 `aws-3-deploy`의 `values-eks.yaml`의 `image.repository`·`image.tag`를 새 값으로 커밋합니다.
+2. `main`에 push(머지): 같은 검사를 통과하면 GHCR(`ghcr.io/aws-3-final-project/aws-3-web`)에 `<커밋 short SHA>` 태그로 push하고, 이 원본을 ECR과 ACR에 각각 복사합니다. 같은 태그가 GHCR에 이미 있으면 push를 건너뜁니다.
+3. ECR 복사가 끝나면 CI가 `aws-3-deploy`의 `values-eks.yaml`의 `image.repository`·`image.tag`를 새 값으로 커밋합니다.
 4. ArgoCD가 배포 저장소 변경을 감지해 EKS에 rolling update합니다.
 
-ECR push가 끝나면 CI가 같은 이미지를 Azure ACR(`kdt6aws3finalprodacr.azurecr.io/aws-3-web:<태그>`)에도 복사합니다. 다시 빌드하지 않고 복사하므로 digest가 ECR과 같습니다. ACR에 같은 태그가 이미 있으면 digest가 같을 때만 건너뛰고, 다르면 덮어쓰지 않고 실패합니다. EKS 배포는 이 복사를 기다리지 않으므로 ACR 복사가 실패해도 진행됩니다.
+ECR과 ACR(`kdt6aws3finalprodacr.azurecr.io/aws-3-web:<태그>`) 복사는 서로 기다리지 않습니다. ECR이 멈춰도 ACR에는 새 이미지가 올라가고, ACR이 멈춰도 EKS 배포는 진행됩니다. 실패한 복사는 복구된 뒤 GitHub Actions의 **Re-run failed jobs**로 다시 실행합니다. 다시 빌드하지 않고 복사하므로 세 곳의 digest가 같습니다. 복사할 곳에 같은 태그가 이미 있으면 digest가 같을 때만 건너뛰고, 다르면 덮어쓰지 않고 실패합니다.
 
 같은 커밋 SHA 태그는 다시 만들어지지 않으므로 태그를 덮어쓰지 않습니다. `.md` 파일만 바뀐 커밋은 CI가 실행되지 않습니다.
 

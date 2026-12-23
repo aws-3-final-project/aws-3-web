@@ -1,7 +1,8 @@
 import { toDateKey } from '@/shared/utils/datetime'
 
+// 운영 시간 정책(WAS와 동일): 09:00~18:00, 30분 간격, 마지막 예약 가능 시간 17:30.
 // 보호자 예약은 GET /customer/appointments/available-slots 결과를 쓴다.
-// 이 고정 시간표(09:00~17:30, 30분)는 병원 관리자의 시간 변경 대화상자에서만 쓴다.
+// 이 고정 시간표는 병원 관리자의 시간 변경 대화상자에서만 쓴다.
 export const OPEN_HOUR = 9
 export const CLOSE_HOUR = 18
 export const BOOKING_DAYS = 14

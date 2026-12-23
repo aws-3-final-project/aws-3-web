@@ -5,8 +5,8 @@
 let lastTraceId = null
 export const getLastTraceId = () => lastTraceId
 
-// 401/403 처리는 라우터를 아는 쪽(app/main.jsx)에서 등록한다.
-const handlers = { onUnauthorized: null, onForbidden: null }
+// 401/403 처리와 로그인 여부 판단은 라우터·스토어를 아는 쪽(app/main.jsx)에서 등록한다.
+const handlers = { onUnauthorized: null, onForbidden: null, isAuthenticated: () => false }
 export function configureClient(next) {
   Object.assign(handlers, next)
 }
@@ -135,7 +135,9 @@ export const pathId = (value) => encodeURIComponent(String(value))
 const CLIENT_ERROR_RATE_LIMIT_MS = 5000
 let lastClientErrorAt = 0
 
+// 로그인한 사용자만 보낸다. 비로그인 상태에서 보내면 CSRF 토큰 발급 때문에 Redis 세션이 생긴다(WAS 정책).
 export function reportClientError(level, message, url, stack) {
+  if (!handlers.isAuthenticated()) return
   const now = Date.now()
   if (now - lastClientErrorAt < CLIENT_ERROR_RATE_LIMIT_MS) return
   lastClientErrorAt = now
